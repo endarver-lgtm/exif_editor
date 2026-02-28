@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Photo Geo-Injector MVP</title>
+    <style>
+        :root {
+            --primary: #4F46E5;
+            --primary-hover: #4338CA;
+            --bg-color: #0f172a;
+            --surface: #1e293b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --border: #334155;
+            --success: #10b981;
+            --danger: #ef4444;
+            --radius-lg: 16px;
+            --radius-md: 12px;
+            --shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5), 0 4px 6px -2px rgba(0, 0, 0, 0.25);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 2rem;
+            background-image: 
+                radial-gradient(circle at 15% 50%, rgba(79, 70, 229, 0.15), transparent 25%),
+                radial-gradient(circle at 85% 30%, rgba(16, 185, 129, 0.1), transparent 25%);
+            background-attachment: fixed;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 800px;
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            border-radius: var(--radius-lg);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 2.5rem;
+            box-shadow: var(--shadow);
+            margin-top: 2rem;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        h1 {
+            font-size: 2.25rem;
+            font-weight: 800;
+            margin-bottom: 0.5rem;
+            background: linear-gradient(135deg, #a5b4fc, #818cf8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        p.subtitle {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+        }
+
+        .drop-zone {
+            border: 2px dashed var(--border);
+            border-radius: var(--radius-lg);
+            padding: 3rem 2rem;
+            text-align: center;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            background: rgba(15, 23, 42, 0.4);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .drop-zone:hover, .drop-zone.dragover {
+            border-color: var(--primary);
+            background: rgba(79, 70, 229, 0.05);
+            transform: translateY(-2px);
+        }
+
+        .drop-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            color: var(--primary);
+            opacity: 0.8;
+            display: inline-block;
+            transition: transform 0.3s;
+        }
+
+        .drop-zone:hover .drop-icon {
+            transform: translateY(-5px);
+        }
+
+        .drop-text {
+            font-size: 1.2rem;
+            font-weight: 500;
+            margin-bottom: 0.5rem;
+        }
+
+        .drop-hint {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+
+        #file-input {
+            display: none;
+        }
+
+        .preview-area {
+            margin-top: 2rem;
+            display: none;
+        }
+
+        .preview-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .preview-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            gap: 1rem;
+            max-height: 300px;
+            overflow-y: auto;
+            padding-right: 0.5rem;
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: var(--surface); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+        .preview-item {
+            position: relative;
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            aspect-ratio: 1;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            animation: fadeIn 0.4s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        .preview-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.3s;
+        }
+
+        .preview-item:hover .preview-img { transform: scale(1.1); }
+
+        .remove-btn {
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            background: rgba(0, 0, 0, 0.6);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            opacity: 0;
+            transition: opacity 0.2s, background 0.2s;
+        }
+
+        .preview-item:hover .remove-btn { opacity: 1; }
+        .remove-btn:hover { background: var(--danger); }
+
+        .actions {
+            margin-top: 2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 1rem 2rem;
+            border-radius: var(--radius-md);
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            width: 100%;
+            box-shadow: 0 4px 6px -1px rgba(79, 70, 229, 0.3);
+        }
+
+        .btn:hover:not(:disabled) {
+            background: var(--primary-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(79, 70, 229, 0.4);
+        }
+
+        .btn:disabled {
+            background: var(--border);
+            cursor: not-allowed;
+            color: var(--text-muted);
+            box-shadow: none;
+        }
+
+        /* Progress Bar */
+        .progress-container {
+            display: none;
+            margin-top: 1.5rem;
+        }
+
+        .progress-bar {
+            height: 8px;
+            background: var(--surface);
+            border-radius: 4px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--primary), #818cf8);
+            border-radius: 4px;
+            transition: width 0.3s ease;
+        }
+
+        .progress-text {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+
+        .status-message {
+            margin-top: 1rem;
+            text-align: center;
+            font-size: 0.95rem;
+            color: var(--success);
+            min-height: 1.5rem;
+        }
+
+        .spinner {
+            display: none;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <header>
+            <h1>Photo Geo-Injector</h1>
+            <p class="subtitle">Randomly injects Brooklyn, Manhattan, or Queens into EXIF.</p>
+        </header>
+
+        <div class="drop-zone" id="drop-zone">
+            <div class="drop-icon">📸</div>
+            <div class="drop-text">Drag & drop your photos here</div>
+            <div class="drop-hint">or click to browse files (JPEG, PNG)</div>
+            <input type="file" id="file-input" multiple accept="image/jpeg, image/png, image/jpg">
+        </div>
+
+        <div class="preview-area" id="preview-area">
+            <div class="preview-header">
+                <h3>Selected Photos (<span id="file-count">0</span>)</h3>
+                <button class="btn" style="width: auto; padding: 0.5rem 1rem; font-size: 0.9rem; background: transparent; border: 1px solid var(--border);" id="clear-all">Clear All</button>
+            </div>
+            
+            <div class="preview-grid" id="preview-grid"></div>
+
+            <div class="progress-container" id="progress-container">
+                <div class="progress-text">
+                    <span id="progress-status">Uploading & Processing...</span>
+                    <span id="progress-percent">0%</span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progress-fill"></div>
+                </div>
+            </div>
+
+            <div class="status-message" id="status-message"></div>
+
+            <div class="actions">
+                <button class="btn" id="process-btn">
+                    <span class="btn-text">Process & Download ZIP</span>
+                    <div class="spinner" id="spinner"></div>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+        const previewArea = document.getElementById('preview-area');
+        const previewGrid = document.getElementById('preview-grid');
+        const fileCountSpan = document.getElementById('file-count');
+        const clearAllBtn = document.getElementById('clear-all');
+        const processBtn = document.getElementById('process-btn');
+        const btnText = document.querySelector('.btn-text');
+        const spinner = document.getElementById('spinner');
+        
+        const progressContainer = document.getElementById('progress-container');
+        const progressFill = document.getElementById('progress-fill');
+        const progressPercent = document.getElementById('progress-percent');
+        const progressStatus = document.getElementById('progress-status');
+        const statusMessage = document.getElementById('status-message');
+
+        let selectedFiles = [];
+
+        // Drag & Drop Events
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, preventDefaults, false);
+            document.body.addEventListener(eventName, preventDefaults, false);
+        });
+
+        function preventDefaults(e) { e.preventDefault(); e.stopPropagation(); }
+
+        ['dragenter', 'dragover'].forEach(eventName => dropZone.addEventListener(eventName, highlight));
+        ['dragleave', 'drop'].forEach(eventName => dropZone.addEventListener(eventName, unhighlight));
+
+        function highlight() { dropZone.classList.add('dragover'); }
+        function unhighlight() { dropZone.classList.remove('dragover'); }
+
+        dropZone.addEventListener('drop', (e) => handleFiles(e.dataTransfer.files));
+        dropZone.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', (e) => handleFiles(e.target.files));
+
+        function handleFiles(files) {
+            const newFiles = Array.from(files).filter(file => file.type.startsWith('image/'));
+            if (newFiles.length === 0) return;
+            selectedFiles = [...selectedFiles, ...newFiles];
+            updatePreview();
+        }
+
+        function updatePreview() {
+            previewGrid.innerHTML = '';
+            fileCountSpan.textContent = selectedFiles.length;
+            
+            if (selectedFiles.length > 0) {
+                previewArea.style.display = 'block';
+                dropZone.style.display = 'none';
+            } else {
+                previewArea.style.display = 'none';
+                dropZone.style.display = 'block';
+                return;
+            }
+
+            selectedFiles.forEach((file, index) => {
+                const item = document.createElement('div');
+                item.className = 'preview-item';
+                
+                const img = document.createElement('img');
+                img.className = 'preview-img';
+                
+                const reader = new FileReader();
+                reader.readAsDataURL(file);
+                reader.onloadend = () => { img.src = reader.result; }
+
+                const removeBtn = document.createElement('button');
+                removeBtn.className = 'remove-btn';
+                removeBtn.innerHTML = '✕';
+                removeBtn.title = 'Remove file';
+                removeBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    selectedFiles.splice(index, 1);
+                    updatePreview();
+                };
+
+                item.appendChild(img);
+                item.appendChild(removeBtn);
+                previewGrid.appendChild(item);
+            });
+            
+            resetProgress();
+        }
+
+        clearAllBtn.addEventListener('click', () => {
+            selectedFiles = [];
+            fileInput.value = '';
+            updatePreview();
+        });
+
+        function resetProgress() {
+            progressContainer.style.display = 'none';
+            progressFill.style.width = '0%';
+            progressPercent.textContent = '0%';
+            statusMessage.textContent = '';
+            statusMessage.style.color = 'var(--success)';
+            processBtn.disabled = false;
+            btnText.style.display = 'block';
+            spinner.style.display = 'none';
+        }
+
+        processBtn.addEventListener('click', async () => {
+            if (selectedFiles.length === 0) return;
+
+            const formData = new FormData();
+            selectedFiles.forEach(file => formData.append('files', file));
+
+            processBtn.disabled = true;
+            btnText.style.display = 'none';
+            spinner.style.display = 'block';
+            progressContainer.style.display = 'block';
+            statusMessage.textContent = '';
+            progressStatus.textContent = 'Uploading & Processing...';
+
+            const xhr = new XMLHttpRequest();
+            
+            xhr.upload.addEventListener('progress', (e) => {
+                if (e.lengthComputable) {
+                    const percentComplete = Math.round((e.loaded / e.total) * 90);
+                    progressFill.style.width = percentComplete + '%';
+                    progressPercent.textContent = percentComplete + '%';
+                    
+                    if (percentComplete === 90) {
+                        progressStatus.textContent = 'Processing files on server...';
+                    }
+                }
+            });
+
+            xhr.addEventListener('readystatechange', () => {
+                if (xhr.readyState === 4) {
+                    progressFill.style.width = '100%';
+                    progressPercent.textContent = '100%';
+                    
+                    if (xhr.status === 200) {
+                        progressStatus.textContent = 'Done!';
+                        statusMessage.style.color = 'var(--success)';
+                        statusMessage.textContent = 'Successfully processed! Downloading ZIP...';
+                        
+                        const blob = new Blob([xhr.response], { type: 'application/zip' });
+                        const url = window.URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        // Use original or random filename
+                        a.download = 'processed_photos.zip';
+                        document.body.appendChild(a);
+                        a.click();
+                        a.remove();
+                        window.URL.revokeObjectURL(url);
+                        
+                        setTimeout(() => clearAllBtn.click(), 3000);
+                    } else {
+                        progressFill.style.background = 'var(--danger)';
+                        progressStatus.textContent = 'Error';
+                        statusMessage.style.color = 'var(--danger)';
+                        
+                        // Handle server error response
+                        if (xhr.responseType === 'blob') {
+                            const reader = new FileReader();
+                            reader.onload = () => statusMessage.textContent = 'Error: ' + reader.result;
+                            reader.readAsText(xhr.response);
+                        } else {
+                            statusMessage.textContent = 'Error processing files.';
+                        }
+                    }
+
+                    processBtn.disabled = false;
+                    btnText.style.display = 'block';
+                    spinner.style.display = 'none';
+                }
+            });
+
+            xhr.open('POST', '/upload', true);
+            xhr.responseType = 'blob'; 
+            xhr.send(formData);
+        });
+    </script>
+</body>
+</html>
